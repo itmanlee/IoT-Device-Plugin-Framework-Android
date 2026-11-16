@@ -3,6 +3,7 @@ package com.git.linkeasytest
 import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
+import android.content.Intent
 import android.os.Bundle
 import android.os.Message
 import android.text.TextUtils
@@ -54,29 +55,40 @@ import androidx.lifecycle.Lifecycle
 import coil.compose.AsyncImage
 import com.git.linkeasybase.flow.FlowBus
 import com.git.linkeasycommon.bean.DeviceInfo
+import com.git.linkeasycommon.bean.HttpAPI
+import com.git.linkeasycommon.bean.MqttInfoBean
 import com.git.linkeasycommon.bean.SiteCountry
+import com.git.linkeasycommon.bean.VideoPlaybackBean
 import com.git.linkeasycommon.constantRes.IntegerConstantResource
+import com.git.linkeasycommon.constantRes.StringConstantKey
 import com.git.linkeasycommon.hostBean.HostAlarmInfo
+import com.git.linkeasycommon.hostBean.HostDeviceAddressInfo
 import com.git.linkeasycommon.hostBean.HostPreviewInfo
 import com.git.linkeasycommon.hostBean.HostSetInfo
 import com.git.linkeasycommon.hostBean.HostShareDeviceInfo
 import com.git.linkeasycommon.hostBean.HostUserinfo
 import com.git.linkeasycommon.utils.DeviceType
+import com.git.linkeasycommon.utils.FileUtils
 import com.git.linkeasycommon.utils.ScreenUtil
 import com.git.linkeasyfeatureadddevice.AddDeviceApi
 import com.git.linkeasyfeatureadddevice.AddDeviceContract
 import com.git.linkeasyfeatureadddevice.controller.BluetoothController
 import com.git.linkeasyfeaturealarm.AlarmApi
 import com.git.linkeasyfeaturealarm.AlarmContract
+import com.git.linkeasyfeaturedeviceaddress.DeviceAddressApi
 import com.git.linkeasyfeaturemisc.MiscApi
+import com.git.linkeasyfeatureplayback.PlaybackApi
 import com.git.linkeasyfeaturepreview.PreviewApi
 import com.git.linkeasyfeaturepreview.PreviewContract
 import com.git.linkeasyfeatureset.SetApi
 import com.git.linkeasyfeatureset.SetContract
 import com.git.linkeasyfeaturesharedevice.ShareDeviceApi
 import com.git.linkeasyfeaturesharedevice.ShareDeviceContract
+import com.git.linkeasyfeatureweb.ui.activity.WebViewActivity
+import com.git.linkeasymqtt.MqttModule
 import com.git.linkeasysdk.LinkEasySdk
 import com.git.linkeasytest.ui.theme.LinkeasyTestTheme
+import com.git.linkeasyuibase.ui.activity.SystemBars
 import com.git.linkeasyuibase.util.ToastUtils
 import com.git.linkeasyuibase.view.ShareTitleNoCallBackHasDownLine
 import com.git.linkeasyuibase.view.TextCenterVertically
@@ -122,11 +134,13 @@ class MainActivity : ComponentActivity(), FlowBus.acceptMessage {
     private lateinit var remoteView: RemoteView
     private lateinit var mBluetoothController: BluetoothController
     private val mList = mutableStateOf<List<BluetoothDevice>>(emptyList())
+    private lateinit var mqttLinkInfo: List<MqttInfoBean>
 
     @OptIn(ExperimentalLayoutApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        SystemBars.prepareWindow(window)
         LinkEasyApp.app.callback.setActivity(this)
         setContent {
             LinkeasyTestTheme {
@@ -140,7 +154,12 @@ class MainActivity : ComponentActivity(), FlowBus.acceptMessage {
                     scope.launch {
                         val list = LinkEasySdk.requestDeviceList(uid, token)
                         DeviceListController.updateDeviceList(list)
+                        val statelist = LinkEasySdk.getDeviceStatList(uid, token)
+                        DeviceListController.updateStateList(statelist)
+                        val batch=LinkEasySdk.getDeviceBatch()
+                        LinkEasyApp.app.callback.updataBatch(batch)
                         LinkEasySdk.getSiteConf("CN")?.let {
+                            mqttLinkInfo = it.mSiteCountryDecryp?.mqttLinkInfo ?: emptyList()
                             initAws3(it)
                         }
 
@@ -169,9 +188,16 @@ class MainActivity : ComponentActivity(), FlowBus.acceptMessage {
                         scope.launch {
                             val list = LinkEasySdk.requestDeviceList(uid, token)
                             DeviceListController.updateDeviceList(list)
+                            val statelist = LinkEasySdk.getDeviceStatList(uid, token)
+                            DeviceListController.updateStateList(statelist)
                         }
                     }) {
                         Text(text = stringResource(R.string.get_device_list))
+                    }
+                    Button(onClick = {
+                        connectionMqtt()
+                    }) {
+                        Text(text = stringResource(R.string.mqtt))
                     }
                     LazyColumn(modifier = Modifier
                         .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 28.dp)
@@ -185,7 +211,13 @@ class MainActivity : ComponentActivity(), FlowBus.acceptMessage {
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(colorResource(com.git.linkeasyuibase.R.color.base_gray))
                                 .padding(8.dp)) {
-                                Text("sn:${item.sn} (${
+                                Text("aliasName:${
+                                    if (item.aliasName.isEmpty()) {
+                                        item.sn
+                                    } else {
+                                        item.aliasName
+                                    }
+                                } (${
                                     if (DeviceType.isNvr(item.type)) {
                                         "nvr"
                                     } else {
@@ -245,7 +277,6 @@ class MainActivity : ComponentActivity(), FlowBus.acceptMessage {
                             }
                         }
                     }
-
                 }
                 if (mShowScanCode.value) {
                     ScanCodeView()
@@ -255,11 +286,24 @@ class MainActivity : ComponentActivity(), FlowBus.acceptMessage {
                 }
             }
         }
+        SystemBars.install(this)
+    }
+
+    /**
+     * 创建mqtt连接，接收设备MQTT消息
+     * 登录后立即调用，退出登录后销毁
+     */
+    fun connectionMqtt() {
+        MqttModule.creatMqttConnection(openId, mqttLinkInfo)
     }
 
     fun gotoChannelSet(sn: String, channel: Int, fromType: Int) {
         SetApi.start(setContractLauncher,
             HostSetInfo(uid, token, sn, channel, fromType))
+    }
+
+    fun gotoPlayback(type: Int, deviceInfoBean: VideoPlaybackBean, formType: Int) {
+        PlaybackApi.start(this, uid, token, deviceInfoBean, type, formType)
     }
 
     /**
@@ -469,5 +513,20 @@ class MainActivity : ComponentActivity(), FlowBus.acceptMessage {
 
     fun gotoEditDeviceName(sn: String, did: Int) {
         MiscApi.start(this, uid, token, sn, did)
+    }
+
+    fun gotoWeb(type: Int, title: String, url: String) {
+        val intent = Intent()
+        val bundle = Bundle()
+        bundle.putInt(StringConstantKey.WEB_ACTIVITY_TYPE, type)
+        bundle.putString(StringConstantKey.WEB_ACTIVITY_TITLE, title)
+        bundle.putString(StringConstantKey.WEB_ACTIVITY_URL, url)
+        intent.putExtras(bundle)
+        intent.setClass(this, WebViewActivity::class.java)
+        startActivity(intent)
+    }
+
+    fun gotoDeviceAddress(deviceId: Int, sn: String, type: Int) {
+        DeviceAddressApi.start(this, HostDeviceAddressInfo(uid, token, sn, deviceId, type))
     }
 }

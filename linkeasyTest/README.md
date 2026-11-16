@@ -3,4 +3,9 @@ SDK1.0.6注意事项:
         2.调整loginRtcRtm调用时机LinkEasySdk.initSdk后调用。
         3.initAWS3需要协商站点信息如何获取。
         4.ossbatchList支持云存储设备批次号如何获取。
-        
+SDK1.0.7:
+        1.添加FeatureConfig配置项，deviceAddress属性控制设备位置相关入口是否显示
+        2.添加回放、云回放
+        3.添加mqtt监听设备消息例如属性变更、aov状态改变等
+        4.调整告警模块
+        5.设备批次号、云存储设备批次号添加接口获取。

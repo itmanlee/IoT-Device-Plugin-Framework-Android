@@ -8,4 +8,5 @@
     <string name="device_set">设备设置</string>
     <string name="device_set3">通道设置</string>
     <string name="get_device_list">获取设备列表</string>
+    <string name="mqtt">创建mqtt连接</string>
 </resources>
