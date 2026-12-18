@@ -104,9 +104,9 @@ import kotlinx.coroutines.launch
  */
 class MainActivity : ComponentActivity(), FlowBus.acceptMessage {
     companion object {
-        const val uid = 15772
-        const val token = "595d93773dac13f1d38c8c8e3f8e0752"
-        const val openId = "f08af48155e43442f1d52b0eb4105bec"
+        const val uid = 10048
+        const val token = "258f6c1bd3721ba3739b6113cc902b8b"
+        const val openId = "15740ce0d4901338711f98cb8a64fd63"
         const val TAG = "MainActivity"
     }
 
@@ -131,6 +131,7 @@ class MainActivity : ComponentActivity(), FlowBus.acceptMessage {
     }
     val showScanCode = mutableStateOf(false)
     val showBluetoothSearch = mutableStateOf(false)
+    val path = mutableStateOf("")
     private lateinit var remoteView: RemoteView
     private lateinit var mBluetoothController: BluetoothController
     private val mList = mutableStateOf<List<BluetoothDevice>>(emptyList())
@@ -148,6 +149,7 @@ class MainActivity : ComponentActivity(), FlowBus.acceptMessage {
                 val scope = rememberCoroutineScope()
                 val mShowScanCode = remember { showScanCode }
                 val mShowBluetoothSearch = remember { showBluetoothSearch }
+                val mPath = remember { path }
                 DisposableEffect(Unit) {
                     mBluetoothController = BluetoothController(applicationContext)
                     FlowBus.register(this@MainActivity, TAG, this@MainActivity)
@@ -172,32 +174,45 @@ class MainActivity : ComponentActivity(), FlowBus.acceptMessage {
                     .fillMaxWidth()
                     .fillMaxHeight()
                 ) {
-                    Button(onClick = {
-                        //AddDeviceApi.start(addDeviceLauncher, HostUserinfo(uid, token))
-                        mShowScanCode.value = true
-                    }) {
-                        Text(text = stringResource(R.string.add_device))
-                    }
-                    Button(onClick = {
-                        mShowBluetoothSearch.value = true
-                        mBluetoothController.findBluetooth(TAG)
-                    }) {
-                        Text(text = stringResource(R.string.bluetooth_search))
-                    }
-                    Button(onClick = {
-                        scope.launch {
-                            val list = LinkEasySdk.requestDeviceList(uid, token)
-                            DeviceListController.updateDeviceList(list)
-                            val statelist = LinkEasySdk.getDeviceStatList(uid, token)
-                            DeviceListController.updateStateList(statelist)
+                    FlowRow(modifier = Modifier
+                        .padding(top = 8.dp)
+                        .fillMaxWidth()
+                        .wrapContentHeight(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(onClick = {
+                            //AddDeviceApi.start(addDeviceLauncher, HostUserinfo(uid, token))
+                            mShowScanCode.value = true
+                        }) {
+                            Text(text = stringResource(R.string.add_device))
                         }
-                    }) {
-                        Text(text = stringResource(R.string.get_device_list))
-                    }
-                    Button(onClick = {
-                        connectionMqtt()
-                    }) {
-                        Text(text = stringResource(R.string.mqtt))
+                        Button(onClick = {
+                            mShowBluetoothSearch.value = true
+                            mBluetoothController.findBluetooth(TAG)
+                        }) {
+                            Text(text = stringResource(R.string.bluetooth_search))
+                        }
+                        Button(onClick = {
+                            scope.launch {
+                                val list = LinkEasySdk.requestDeviceList(uid, token)
+                                DeviceListController.updateDeviceList(list)
+                                val statelist = LinkEasySdk.getDeviceStatList(uid, token)
+                                DeviceListController.updateStateList(statelist)
+                            }
+                        }) {
+                            Text(text = stringResource(R.string.get_device_list))
+                        }
+                        Button(onClick = {
+                            connectionMqtt()
+                        }) {
+                            Text(text = stringResource(R.string.mqtt))
+                        }
+                        Button(onClick = {
+                            mPath.value=LinkEasySdk.getMultimediaPath(uid, this@MainActivity)
+                        }) {
+                            Text(text = "相册路径：${mPath.value}")
+                        }
                     }
                     LazyColumn(modifier = Modifier
                         .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 28.dp)
@@ -250,6 +265,9 @@ class MainActivity : ComponentActivity(), FlowBus.acceptMessage {
                                     Text(stringResource(R.string.start_preview), modifier = Modifier.click {
                                         PreviewApi.start(previewDeviceLauncher,
                                             HostPreviewInfo(uid, token, openId, item.sn))
+                                    })
+                                    Text(stringResource(R.string.start_playback), modifier = Modifier.click {
+                                        PlaybackApi.gotoPlayBackForDeviceList(item, this@MainActivity, uid, token)
                                     })
                                     Text(stringResource(R.string.device_share), modifier = Modifier.click {
                                         ShareDeviceApi.start(shareDeviceLauncher,

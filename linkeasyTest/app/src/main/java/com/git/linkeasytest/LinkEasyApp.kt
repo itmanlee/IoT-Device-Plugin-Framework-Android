@@ -5,6 +5,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleObserver
 import androidx.lifecycle.OnLifecycleEvent
 import androidx.lifecycle.ProcessLifecycleOwner
+import com.git.linkeasybase.BaseModule
 import com.git.linkeasyconfig.config.FeatureConfig
 import com.git.linkeasyconfig.config.MyConfig
 import com.git.linkeasyconfig.config.ServiceUrl
@@ -66,6 +67,7 @@ class LinkEasyApp : Application() {
         DeviceAddressApi.init(applicationContext)
         MiscApi.init(applicationContext)
         PlaybackApi.init(applicationContext)
+        BaseModule.setHostCallback(callback)
         AddDeviceApi.setHostCallback(callback)
         PreviewApi.setHostCallback(callback)
         RtmModule.setHostCallback(callback)

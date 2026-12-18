@@ -1,6 +1,9 @@
 package com.git.linkeasytest
 
+import android.os.Handler
+import android.os.Looper
 import android.text.TextUtils
+import com.git.linkeasybase.BaseCallback
 import com.git.linkeasycommon.bean.BatteryManagement
 import com.git.linkeasycommon.bean.DeviceAllowBatchBean
 import com.git.linkeasycommon.bean.DeviceInfo
@@ -20,10 +23,12 @@ import com.git.linkeasyfeatureset.SetHostCallback
 import com.git.linkeasyfeaturesharedevice.ShareDeviceHostCallBack
 import com.git.linkeasymqtt.MqttHostCallBack
 import com.git.linkeasyrtm.RtmHostCallback
+import com.git.linkeasysdk.LinkEasySdk
+import com.git.linkeasyuibase.util.ToastUtils
 import com.google.gson.Gson
 
 class SdkCallBack() : AddDeviceHostCallback, RtmHostCallback, PreviewHostCallback, ShareDeviceHostCallBack, AlarmHostCallBack,
-    SetHostCallback, MiscHostCallback, PlaybackCallback, MqttHostCallBack {
+    SetHostCallback, MiscHostCallback, PlaybackCallback, MqttHostCallBack,BaseCallback {
 
     var ossbatchList = listOf("03d2", "03ad", "33da")
     var batchList = listOf<String>()
@@ -206,5 +211,17 @@ class SdkCallBack() : AddDeviceHostCallback, RtmHostCallback, PreviewHostCallbac
     override fun getUserToken(): String {
         //获取token
         return MainActivity.token
+    }
+    /**
+     * token过期
+     * http请求收到后台token过期验证码时回调
+     * 建议关闭所有activity，并重新调用登录接口刷新token
+     */
+    override fun tokenError() {
+        Handler(Looper.getMainLooper()).post {
+            ToastUtils.getToastUtils().showToast(activity, "token过期")
+            LinkEasySdk.closeActivity()
+        }
+
     }
 }
